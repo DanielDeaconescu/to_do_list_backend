@@ -228,15 +228,25 @@ exports.postMarkCompleted = async (req, res, next) => {
 //     .catch((err) => console.log(err));
 // };
 
-exports.getAuthStatus = (req, res, next) => {
+exports.getAuthStatus = async (req, res, next) => {
+
+  try {
+      const currentUser = await User.findOne(req.user._id);
+
   if (req.session && req.session.isLoggedIn) {
-    return res.json({ isAuthenticated: true, user: req.session.user });
+    return res.json({ isAuthenticated: true, user: currentUser });
   }
 
   return res.json({
     isAuthenticated: false,
     user: null,
   });
+
+  } catch (error) {
+    console.log(error);
+  }
+
+  
 };
 
 exports.postLogin = async (req, res, next) => {
