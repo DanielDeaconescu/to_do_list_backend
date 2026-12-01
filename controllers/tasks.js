@@ -365,7 +365,7 @@ exports.postReset = async (req, res, next) => {
         subject: "Password Reset Link",
         html: `
             <p>You requested a password reset</p>
-            <p>Click this <a href=${process.env.NODE_ENV == "development" ? `http://localhost:5173/reset/${token}` : `https://to-do-list-backend-9fff.onrender.com/reset/${token}`}>link</a> to set a new password</p>
+            <p>Click this <a href=${process.env.NODE_ENV == "development" ? `http://localhost:5173/reset/${token}` : `https://to-do-list-frontend-nu-two.vercel.app/reset/${token}`}>link</a> to set a new password</p>
           `,
       });
 
