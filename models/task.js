@@ -9,7 +9,15 @@ const taskSchema = new Schema({
   name: { type: String, required: true },
   createdAt: Date,
   completed: Boolean,
+  completedAt: {
+    type: Date,
+    default: "",
+  },
   description: String,
+  category: {
+    type: String,
+    required: true
+  },
   dueDate: {
     dueDay: { type: String },
     dueHour: { type: String },

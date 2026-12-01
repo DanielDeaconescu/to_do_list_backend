@@ -8,22 +8,24 @@ const User = require("../models/user");
 const { Resend } = require("resend");
 const { validationResult } = require("express-validator");
 const user = require("../models/user");
-// const io = require("../socket");
+const task = require("../models/task");
 
 const resend = new Resend(process.env.RESEND_KEY);
 
 const TASKS_PER_PAGE = 2;
 
-exports.postAddTask = (req, res, next) => {
+exports.postAddTask = async (req, res, next) => {
   const name = req.body.name;
   const dueDate = req.body.dueDate;
   const tags = req.body.tags;
   const priority = req.body.priority;
   const description = req.body.description;
+  const category = req.body.category;
 
   const task = new Task({
     name: name,
     description: description,
+    category: category,
     createdAt: Date.now(),
     completed: false,
     dueDate: dueDate,
@@ -32,162 +34,199 @@ exports.postAddTask = (req, res, next) => {
     userId: req.user._id,
   });
 
-  // io.getIO().emit("tasks", { action: "create", task: task });
+  
+  
+  try {
+    const result = await task.save();
+    // TO DO: update tasks.items array for each user
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      throw new Error('No user found!');
+    }
+    user.tasks.push({taskId: result._id});
 
-  // TO DO: update tasks.items array for each user
-
-  task
-    .save()
-    .then((result) => {
-      res.json(result);
-    })
-    .catch((err) => {
-      if (!err.status) {
-        err.status = 500;
-      }
-      next(err);
-    });
+    await user.save();
+    
+    res.json(result);
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Creating task failed!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
 
 exports.getTasks = async (req, res, next) => {
-  try {
-    const filter = { userId: req.user._id };
+  const category = req.query.category;
 
+  const filter = { userId: req.user._id, category: category };
+  try {
     const totalTasks = await Task.countDocuments(filter);
     const lastPage = Math.max(Math.ceil(totalTasks / TASKS_PER_PAGE), 1);
     const requested = parseInt(req.query.page, 10) || 1;
-
     const currentPage = Math.min(Math.max(requested, 1), lastPage);
 
-    const tasks = await Task.find()
+    const tasks = await Task.find(filter)
       .skip((currentPage - 1) * TASKS_PER_PAGE)
       .limit(TASKS_PER_PAGE);
 
     res.json({ totalTasks, lastPage, currentPage, tasks });
-  } catch (error) {
-    next(error);
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Fetching tasks failed!";
+      err.status = 500;
+    }
+    next(err);
   }
 };
 
-exports.getEditTask = (req, res, next) => {
+exports.getEditTask = async (req, res, next) => {
   const taskId = req.params.taskId;
 
-  Task.find({ _id: taskId })
-    .then((task) => {
-      return res.json(task[0]);
-    })
-    .catch((err) => console.log(err));
+  try {
+    const task = await Task.find({ _id: taskId });
+    return res.json(task[0]);
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Fetching edit task failed!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
 
-exports.postEditTask = (req, res, next) => {
+exports.postEditTask = async (req, res, next) => {
   const taskId = req.body.taskId;
   const updatedName = req.body.name;
+  const updatedDescription = req.body.description;
+  const updatedCategory = req.body.category;
   const updatedDueDate = req.body.dueDate;
   const updatedTags = req.body.tags;
   const updatedPriority = req.body.priority;
 
-  Task.findById(taskId)
-    .then((task) => {
-      console.log(task.userId.toString());
-      if (task.userId.toString() !== req.user._id.toString()) {
-        return res
-          .status(403)
-          .json({ message: "You are not allowed to perform this action." });
-      }
-      task.name = updatedName;
-      task.dueDate = updatedDueDate;
-      task.tags = updatedTags;
-      task.priority = updatedPriority;
-      return task.save().then((result) => {
-        console.log("UPDATED PRODUCT!");
-        res.status(201).json({ message: "Product updated successfully!" });
-      });
-    })
-    .catch((err) => console.log(err));
-};
 
-exports.postDeleteTask = (req, res, next) => {
-  const taskId = req.body.taskId;
+  try {
+    const task = await Task.findById(taskId);
+    if (task.userId.toString() !== req.user._id.toString()) {
+      return res
+        .status(403)
+        .json({ message: "You are not allowed to perform this action." });
+    }
+    task.name = updatedName;
+    task.description = updatedDescription;
+    task.category = updatedCategory;
+    task.dueDate = updatedDueDate;
+    task.tags = updatedTags;
+    task.priority = updatedPriority;
 
-  Task.deleteOne({ _id: taskId, userId: req.user._id })
-    .then((result) => {
-      if (result.deletedCount === 0) {
-        return res
-          .status(403)
-          .json({ message: "You are not allowed to perform this action." });
-      }
-      return res.json(result);
-    })
-    .catch((err) => console.log(err));
-};
-
-exports.postMarkCompleted = (req, res, next) => {
-  const taskId = req.body.taskId;
-
-  Task.findById(taskId)
-    .then((task) => {
-      console.log("task in postMarkCompleted: ", task);
-      console.log(task.completed);
-      if (task.completed === true) {
-        task.completed = false;
-      } else {
-        task.completed = true;
-      }
-
-      return task.save();
-    })
-    .then(() => {
-      return Task.find();
-    })
-    .then((tasks) => {
-      return res.json(tasks);
-    })
-    .catch((err) => {
-      if (err.statusCode === 404) {
-        return res.status(404).json({ message: err.message });
-      }
-      res.status(500).json({ message: "Updating task failed!" });
+    return task.save().then((result) => {
+      console.log("UPDATED TASK!");
+      res.status(201).json({ message: "Task updated successfully!" });
     });
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Update task failed!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
 
-exports.getTasksWeek = (req, res, next) => {
-  const range = calculateDateRage();
-  Task.getTasksCurrentWeek(range.start, range.end)
-    .then((tasks) => {
-      res.render("tasks", {
-        tasks: tasks,
-        formatMongoDate,
-      });
-    })
-    .catch((err) => console.log(err));
+exports.postDeleteTask = async (req, res, next) => {
+  const taskId = req.body.taskId;
+
+  try {
+    const result = await Task.findByIdAndDelete({ _id: taskId });
+
+    if (!result) {
+      return res
+        .status(403)
+        .json({ message: "You are not allowed to perform this action." });
+    }
+
+    const user = await User.findById(req.user._id);
+
+    if (!user) {
+      throw new Error('No user found!');
+    }
+
+    user.tasks = user.tasks.filter((task) => task.taskId.toString() !== result._id.toString());
+
+    await user.save();
+
+    return res.json(result);
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Failed to delete task!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
+
+exports.postMarkCompleted = async (req, res, next) => {
+  const taskId = req.body.taskId;
+
+  try {
+    const task = await Task.findById(taskId);
+
+    task.completed = !task.completed;
+
+    task.completedAt = Date.now();
+
+    await task.save();
+
+    const tasks = await Task.find();
+
+    return res.json(tasks);
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Failed to mark task completed!";
+      err.status = 500;
+    }
+    next(err);
+  }
+};
+
+// exports.getTasksWeek = (req, res, next) => {
+//   const range = calculateDateRage();
+//   Task.getTasksCurrentWeek(range.start, range.end)
+//     .then((tasks) => {
+//       res.render("tasks", {
+//         tasks: tasks,
+//         formatMongoDate,
+//       });
+//     })
+//     .catch((err) => console.log(err));
+// };
 
 // get all high priority incomplete tasks
 
-exports.getHighIncomplete = (req, res, next) => {
-  Task.getHighIncomplete()
-    .then((tasks) => {
-      res.render("tasks", {
-        tasks: tasks,
-        formatMongoDate,
-      });
-    })
-    .catch((err) => console.log(err));
-};
+// exports.getHighIncomplete = (req, res, next) => {
+//   Task.getHighIncomplete()
+//     .then((tasks) => {
+//       res.render("tasks", {
+//         tasks: tasks,
+//         formatMongoDate,
+//       });
+//     })
+//     .catch((err) => console.log(err));
+// };
 
 // get all the tasks which contain a certain tag
 
-exports.searchByTag = (req, res, next) => {
-  const tag = req.body.tagSearch;
-  Task.searchByTag(tag)
-    .then((tasks) => {
-      res.render("tasks", {
-        tasks: tasks,
-        formatMongoDate,
-      });
-    })
-    .catch((err) => console.log(err));
-};
+// exports.searchByTag = (req, res, next) => {
+//   const tag = req.body.tagSearch;
+//   Task.searchByTag(tag)
+//     .then((tasks) => {
+//       res.render("tasks", {
+//         tasks: tasks,
+//         formatMongoDate,
+//       });
+//     })
+//     .catch((err) => console.log(err));
+// };
 
 exports.getAuthStatus = (req, res, next) => {
   if (req.session && req.session.isLoggedIn) {
@@ -200,7 +239,7 @@ exports.getAuthStatus = (req, res, next) => {
   });
 };
 
-exports.postLogin = (req, res, next) => {
+exports.postLogin = async (req, res, next) => {
   const email = req.body.email;
   const password = req.body.password;
 
@@ -210,174 +249,279 @@ exports.postLogin = (req, res, next) => {
     return res.status(422).json({ errorsV: errors.mapped() });
   }
 
-  User.findOne({ email: email })
-    .then((user) => {
-      if (!user) {
-        return res.status(400).json({ errors: "Incorrect email or password!" });
-      }
-      bcrypt
-        .compare(password, user.password)
-        .then((match) => {
-          if (!match) {
-            return res
-              .status(400)
-              .json({ errors: "Incorrect email or password!" });
-          }
+  try {
+    const user = await User.findOne({ email: email });
 
-          req.session.isLoggedIn = true;
-          req.session.user = JSON.parse(JSON.stringify(user));
-
-          req.session.save((err) => {
-            if (err) {
-              console.log(err);
-              return res.status(500).json({ message: "Session save failed" });
-            }
-
-            return res.json({ isAuthenticated: true });
-          });
-        })
-        .catch((err) => {
-          console.log(err);
-        });
-    })
-    .catch((err) => {
-      console.log(err);
-      res.status(500).json({ message: "Login failed" });
-    });
-};
-
-exports.postLogout = (req, res, next) => {
-  req.session.destroy((err) => {
-    if (err) {
-      return res.status(500).json({ error: "Log out failed!" });
+    if (!user) {
+      return res.status(400).json({ errors: "Incorrect email or password!" });
     }
 
-    res.clearCookie("connect.sid");
+    const match = await bcrypt.compare(password, user.password);
 
-    return res.status(200).json({ message: "Logged out successfully!" });
-  });
+    if (!match) {
+      return res.status(400).json({ errors: "Incorrect email or password!" });
+    }
+
+    req.session.isLoggedIn = true;
+    req.session.user = JSON.parse(JSON.stringify(user));
+
+    return res.json({ isAuthenticated: true, user: req.session.user });
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Login failed!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
 
-exports.postSignup = (req, res, next) => {
-  // we want to store a new user in the database
+exports.postLogout = async (req, res, next) => {
+  try {
+    await req.session.destroy();
+    res.clearCookie("connect.sid");
+    return res.status(200).json({ message: "Logged out successfully!" });
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Log out failed!";
+      err.status = 500;
+    }
+    next(err);
+  }
+};
+
+exports.postSignup = async (req, res, next) => {
   const email = req.body.email;
   const password = req.body.password;
+  const name = req.body.name;
+  const profilePic = req.body.profilePic;
+
   const passwordConfirm = req.body.confirmPassword;
   const errors = validationResult(req);
+
   if (!errors.isEmpty()) {
     return res.status(422).json({ errors: errors.mapped() });
   }
 
-  return bcrypt
-    .hash(password, 12)
-    .then((hashedPassword) => {
-      const newUser = new User({
-        email: email,
-        password: hashedPassword,
-        tasks: { items: [] },
-      });
+  try {
+    const hashedPassword = await bcrypt.hash(password, 12);
 
-      return newUser.save();
-    })
-    .then((result) => {
-      res.status(201).json({ message: "User created successfully!" });
-      // send welcome email
-      return resend.emails.send({
-        to: email,
-        from: "TO DO LIST App <contact@webvertize.ro>",
-        subject: "Welcome to our TO DO LIST App",
-        html: "<h1>Welcome to the TO DO LIST App!</h1>",
-      });
-    })
-    .catch((err) => console.log(err));
+    const newUser = new User({
+      email: email,
+      name: name,
+      profilePic: profilePic,
+      password: hashedPassword,
+      tasks: [],
+    });
+
+    await newUser.save();
+    res.status(201).json({ message: "User created successfully!" });
+
+    return resend.emails.send({
+      to: email,
+      from: "TO DO LIST App <contact@webvertize.ro>",
+      subject: "Welcome to our TO DO LIST App",
+      html: "<h1>Welcome to the TO DO LIST App!</h1>",
+    });
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Signup failed!!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
 
-exports.postReset = (req, res, next) => {
+exports.postReset = async (req, res, next) => {
   const errors = validationResult(req);
 
   if (!errors.isEmpty()) {
     return res.status(422).json({ errors: errors.mapped() });
   }
 
-  crypto.randomBytes(32, (err, buffer) => {
+  crypto.randomBytes(32, async (err, buffer) => {
     if (err) {
       console.log(err);
       return res.json({ error: "Unable to generate password reset token!" });
     }
     const token = buffer.toString("hex");
 
-    User.findOne({ email: req.body.email })
-      .then((user) => {
-        if (!user) {
-          return res
-            .status(400)
-            .json({ error: "No account with this email found." });
-        }
-        user.resetToken = token;
-        user.resetTokenExpiration = Date.now() + 3600000;
+    try {
+      const user = await User.findOne({ email: req.body.email });
 
-        return user.save();
-      })
-      .then((result) => {
-        resend.emails.send({
-          to: req.body.email,
-          from: "TO DO LIST App <contact@webvertize.ro>",
-          subject: "Password Reset Link",
-          html: `
+      if (!user) {
+        return res
+          .status(400)
+          .json({ error: "No account with this email found." });
+      }
+
+      user.resetToken = token;
+      user.resetTokenExpiration = Date.now() + 3600000;
+
+      await user.save();
+
+      await resend.emails.send({
+        to: req.body.email,
+        from: "TO DO LIST App <contact@webvertize.ro>",
+        subject: "Password Reset Link",
+        html: `
             <p>You requested a password reset</p>
-            <p>Click this <a href="http://localhost:5173/reset/${token}">link</a> to set a new password</p>
+            <p>Click this <a href=${process.env.NODE_ENV == "development" ? `http://localhost:5173/reset/${token}` : `https://to-do-list-backend-9fff.onrender.com/reset/${token}`}>link</a> to set a new password</p>
           `,
-        });
-        return res.json({ message: "Reset password link sent!" });
-      })
-      .catch((err) => {
-        console.log(err);
       });
+
+      return res.json({ message: "Reset password link sent!" });
+    } catch (err) {
+      if (!err.status) {
+        err.message = "Sending reset password link failed!";
+        err.status = 500;
+      }
+      next(err);
+    }
   });
 };
 
-exports.postNewPassword = (req, res, next) => {
+exports.postNewPassword = async (req, res, next) => {
+  const errors = validationResult(req);
+
+  if (!errors.isEmpty()) {
+    return res.status(422).json({ errors: errors.mapped() });
+  }
+
   // get the user id based on the token in the URL and send it in the FE
   const { token, password } = req.body;
   let resetUser;
 
-  console.log("received token, password: ", token, password);
+  try {
+    const user = await User.findOne({
+      resetToken: token,
+      resetTokenExpiration: { $gt: Date.now() },
+    });
+    if (!user) {
+      return res.status(400).json({ error: "Invalid or expired token!" });
+    }
+    resetUser = user;
 
-  User.findOne({ resetToken: token, resetTokenExpiration: { $gt: Date.now() } })
-    .then((user) => {
-      if (!user) {
-        return res.status(400).json({ error: "Invalid or expired token!" });
-      }
-      resetUser = user;
-      return bcrypt.hash(password, 12);
-    })
-    .then((hashedPassword) => {
-      resetUser.password = hashedPassword;
-      resetUser.resetToken = undefined;
-      resetUser.resetTokenExpiration = undefined;
-      return resetUser.save();
-    })
-    .then((result) => {
-      res.json({ message: "Password updated successfully!" });
-    })
-    .catch((err) => console.log(err));
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    resetUser.password = hashedPassword;
+    resetUser.resetToken = undefined;
+    resetUser.resetTokenExpiration = undefined;
+
+    await resetUser.save();
+
+    res.json({ message: "Password updated successfully!" });
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Resetting password failed!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
 
-exports.getResetValidate = (req, res, next) => {
+exports.getResetValidate = async (req, res, next) => {
   const token = req.params.token;
 
-  User.findOne({
-    resetToken: token,
-    resetTokenExpiration: { $gt: Date.now() },
-  })
-    .then((user) => {
-      if (!user) {
-        return res.status(400).json({ error: "Link expired or invalid!" });
-      }
-
-      return res.json({ valid: true });
-    })
-    .catch((err) => {
-      return res.status(500).json({ message: "Something went wrong!" });
+  try {
+    const user = await User.findOne({
+      resetToken: token,
+      resetTokenExpiration: { $gt: Date.now() },
     });
+
+    if (!user) {
+      return res.status(400).json({ error: "Link expired or invalid!" });
+    }
+
+    return res.json({ valid: true });
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Failed to validate token!";
+      err.status = 500;
+    }
+    next(err);
+  }
 };
+
+exports.getUser = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    return res.json({
+      name: user.name,
+      email: user.email,
+      profilePic: user.profilePic,
+      tasks: user.tasks
+    });
+    
+  } catch (err) {
+    if (!err.status) {
+      err.message = "Fetching user failed!";
+      err.status = 500;
+    }
+    next(err);
+  }
+};
+
+exports.updateUser = async (req, res, next) => {
+  let updatedProfilePic;
+
+  if (req.file) {
+    updatedProfilePic = req.file.path.replace("\\", "/");
+  }
+
+  const updatedName = req.body.name;
+  const updatedEmail = req.body.email;
+
+  try {
+    const user = await User.findById(req.user._id);
+    
+    user.name = updatedName;
+    user.email = updatedEmail;
+    user.profilePic = updatedProfilePic ? updatedProfilePic : user.profilePic;
+
+    const result = await user.save();
+
+    const updatedUser = {
+      name: result.name,
+      email: result.email,
+      profilePic: result.profilePic
+    };
+
+    return res.status(200).json({message: "User updated!", user: updatedUser});
+
+  } catch (err) {
+    console.log(err);
+  }
+
+  console.log(updatedProfilePic, updatedName, updatedEmail);
+}
+
+exports.getPeriod = async (req, res, next) => {
+  // get the oldest task date
+  const userId = req.user._id;
+  try {
+    const tasks = await task.find({ userId }).sort({createdAt: 1});
+
+    const oldestDate = tasks[0].createdAt;
+
+    return res.status(200).json({ oldestDate: oldestDate });
+    
+  } catch (err) {
+      console.log(err);
+  }
+}
+
+exports.getCompleted = async (req, res, next) => {
+  const userId = req.user._id;
+  try {
+    const tasks = await task.find({ userId }).sort({ createdAt: 1 });
+
+    const oldestDate = tasks[0].createdAt;
+
+    const completedTasks = await task.find({ userId, completed: true, completedAt: { $gt: oldestDate } });
+
+    return res.status(200).json({ tasks: completedTasks });
+
+  } catch (err) {
+    console.log(err);
+  }
+}

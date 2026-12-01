@@ -1,11 +1,11 @@
-console.log("Starting app...");
+require("dotenv").config();
 const express = require("express");
 const bodyParser = require("body-parser");
 const mongoose = require("mongoose");
 const session = require("express-session");
 const MongoDBStore = require("connect-mongodb-session")(session);
 const csrf = require("csurf");
-
+const multer = require("multer");
 const path = require("path");
 const routes = require("./routes/routes");
 const cors = require("cors");
@@ -14,6 +14,38 @@ const User = require("./models/user");
 const MONGODB_URI = process.env.MONGODB_URI;
 
 const app = express();
+
+app.use(
+  cors({
+    origin: [
+      "https://to-do-list-frontend-nu-two.vercel.app",
+      "http://localhost:5173",
+    ],
+    credentials: true,
+  }),
+);
+
+const fileStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, "images");
+  },
+  filename: (req, file, cb) => {
+    cb(null, new Date().toISOString().replace(/:/g, "-") + "-" + file.originalname)
+  }
+})
+
+const fileFilter = (req, file, cb) => {
+  if (file.mimetype === "image/jpeg" || file.mimetype === "image/png") {
+    cb(null, true);
+  } else {
+    cb(null, false);
+  }
+}
+
+app.use(multer({ storage: fileStorage, fileFilter: fileFilter }).single("image"));
+
+app.use("/images", express.static(path.join(__dirname, "images")));
+
 const store = new MongoDBStore({
   uri: MONGODB_URI,
   collection: "sessions",
@@ -42,7 +74,7 @@ app.use(
   express.static(path.join(__dirname, "node_modules/bootstrap/dist")),
 );
 
-app.set("trust proxy", 1);
+// app.set("trust proxy", 1);
 
 app.use(
   session({
@@ -51,8 +83,8 @@ app.use(
     saveUninitialized: false,
     store: store,
     cookie: {
-      sameSite: "none",
-      secure: true,
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production" ? true : false,
       maxAge: 1000 * 60 * 60 * 24,
     },
   }),
@@ -71,13 +103,6 @@ app.use((req, res, next) => {
     .catch((err) => console.log(err));
 });
 
-app.use(
-  cors({
-    origin: "https://to-do-list-frontend-nu-two.vercel.app",
-    credentials: true,
-  }),
-);
-
 app.use(csrfProtection);
 
 app.get("/csrf", (req, res, next) => {
@@ -89,26 +114,20 @@ app.get("/csrf", (req, res, next) => {
   });
 });
 
+
+app.use(routes);
+
 app.use((error, req, res, next) => {
   const status = error.status || 500;
   const message = error.message;
 
-  return res.status(699).json({ message: message });
+  return res.status(status).json({ message: message });
 });
-
-app.use(routes);
-
-console.log("Comment before MONGODB_URI...");
 
 mongoose
   .connect(MONGODB_URI)
   .then((result) => {
     app.listen(process.env.PORT || 8000);
-
-    // const io = require("./socket").init(server);
-    // io.on("connection", (socket) => {
-    //   console.log("Client connected!");
-    // });
   })
   .catch((err) => {
     console.log(err);

@@ -1,6 +1,5 @@
 const express = require("express");
 
-const app = express();
 const taskController = require("../controllers/tasks");
 const isAuth = require("../middleware/is-auth");
 const { body } = require("express-validator");
@@ -20,11 +19,11 @@ router.post("/delete-task", isAuth, taskController.postDeleteTask);
 
 router.post("/completed", isAuth, taskController.postMarkCompleted);
 
-router.get("/get-tasks-week", isAuth, taskController.getTasksWeek);
+// router.get("/get-tasks-week", isAuth, taskController.getTasksWeek);
 
-router.get("/get-high-incomplete", isAuth, taskController.getHighIncomplete);
+// router.get("/get-high-incomplete", isAuth, taskController.getHighIncomplete);
 
-router.post("/search-tag", isAuth, taskController.searchByTag);
+// router.post("/search-tag", isAuth, taskController.searchByTag);
 
 router.get("/status", taskController.getAuthStatus);
 
@@ -86,8 +85,22 @@ router.post(
   taskController.postReset,
 );
 
-router.post("/new-password", taskController.postNewPassword);
+router.post("/new-password",[
+      body("password")
+      .isLength({ min: 5 })
+      .isAlphanumeric()
+      .withMessage("Please enter a valid password!")
+    ], taskController.postNewPassword);
 
 router.get("/reset/:token", taskController.getResetValidate);
+
+router.get("/user", taskController.getUser);
+
+router.post("/user", taskController.updateUser);
+
+router.get("/period", taskController.getPeriod);
+
+router.get("/completed", taskController.getCompleted);
+
 
 module.exports = router;
