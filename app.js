@@ -90,6 +90,8 @@ app.use(
   }),
 );
 
+app.use(csrfProtection);
+
 app.use((req, res, next) => {
   if (!req.session.user) {
     return next();
@@ -113,7 +115,6 @@ app.get("/csrf", (req, res, next) => {
   });
 });
 
-app.use(csrfProtection);
 
 app.use(routes);
 
