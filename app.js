@@ -103,7 +103,6 @@ app.use((req, res, next) => {
     .catch((err) => console.log(err));
 });
 
-app.use(csrfProtection);
 
 app.get("/csrf", (req, res, next) => {
   req.session.save((err) => {
@@ -114,6 +113,7 @@ app.get("/csrf", (req, res, next) => {
   });
 });
 
+app.use(csrfProtection);
 
 app.use(routes);
 
