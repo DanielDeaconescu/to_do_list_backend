@@ -19,7 +19,7 @@ router.post("/delete-task", isAuth, taskController.postDeleteTask);
 
 router.post("/completed", isAuth, taskController.postMarkCompleted);
 
-// router.get("/get-tasks-week", isAuth, taskController.getTasksWeek);
+router.get("/get-urgent", isAuth, taskController.getUrgentTasks);
 
 // router.get("/get-high-incomplete", isAuth, taskController.getHighIncomplete);
 
@@ -91,6 +91,8 @@ router.post("/new-password",[
       .isAlphanumeric()
       .withMessage("Please enter a valid password!")
     ], taskController.postNewPassword);
+
+// router.post("/search", isAuth, taskController.postGetTasks);
 
 router.get("/reset/:token", taskController.getResetValidate);
 

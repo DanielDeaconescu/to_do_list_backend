@@ -33,8 +33,6 @@ exports.postAddTask = async (req, res, next) => {
     priority: priority,
     userId: req.user._id,
   });
-
-  
   
   try {
     const result = await task.save();
@@ -58,26 +56,36 @@ exports.postAddTask = async (req, res, next) => {
 };
 
 exports.getTasks = async (req, res, next) => {
+  const query =  req.query.searchWord;
   const category = req.query.category;
+  // if there is no query, return all the tasks
+  if (!query) {
 
-  const filter = { userId: req.user._id, category: category };
-  try {
-    const totalTasks = await Task.countDocuments(filter);
-    const lastPage = Math.max(Math.ceil(totalTasks / TASKS_PER_PAGE), 1);
-    const requested = parseInt(req.query.page, 10) || 1;
-    const currentPage = Math.min(Math.max(requested, 1), lastPage);
+    let filter = { userId: req.user._id, category: category };
 
-    const tasks = await Task.find(filter)
-      .skip((currentPage - 1) * TASKS_PER_PAGE)
-      .limit(TASKS_PER_PAGE);
-
-    res.json({ totalTasks, lastPage, currentPage, tasks });
-  } catch (err) {
-    if (!err.status) {
-      err.message = "Fetching tasks failed!";
-      err.status = 500;
+    if (!category || category === "all") {
+      filter = { userId: req.user._id };
     }
-    next(err);
+
+    try {
+      const tasks = await Task.find(filter);
+      res.json({ tasks });
+    } catch (err) {
+      if (!err.status) {
+        err.message = "Fetching tasks failed!";
+        err.status = 500;
+      }
+      next(err);
+    }
+  } else{
+    // if there is a query, return just the tasks that fit that query
+    const exactQueryRegex = new RegExp(`\\b${query}`, "i");
+    const foundTasks = await Task.find({$or: [
+      { name: exactQueryRegex },
+      { description: exactQueryRegex }
+    ]});
+
+  return res.status(200).json({ tasks: foundTasks });
   }
 };
 
@@ -167,10 +175,8 @@ exports.postDeleteTask = async (req, res, next) => {
 
 exports.postMarkCompleted = async (req, res, next) => {
   const taskId = req.body.taskId;
-
   try {
     const task = await Task.findById(taskId);
-
     task.completed = !task.completed;
 
     task.completedAt = Date.now();
@@ -189,17 +195,18 @@ exports.postMarkCompleted = async (req, res, next) => {
   }
 };
 
-// exports.getTasksWeek = (req, res, next) => {
-//   const range = calculateDateRage();
-//   Task.getTasksCurrentWeek(range.start, range.end)
-//     .then((tasks) => {
-//       res.render("tasks", {
-//         tasks: tasks,
-//         formatMongoDate,
-//       });
-//     })
-//     .catch((err) => console.log(err));
-// };
+exports.getUrgentTasks = async (req, res, next) => {
+  const range = calculateDateRage();
+  console.log(range);
+    try {
+      const tasks = await Task.getTasksCurrentWeek(range.start, range.end);
+      console.log("tasks in getUrgentTasks: ", tasks);  
+      return res.status(200).json({tasks: tasks});
+
+    } catch (error) {
+      console.log(error);
+    }
+};
 
 // get all high priority incomplete tasks
 
@@ -229,24 +236,21 @@ exports.postMarkCompleted = async (req, res, next) => {
 // };
 
 exports.getAuthStatus = async (req, res, next) => {
-
   try {
-      const currentUser = await User.findOne(req.user._id);
+    const currentUser = await User.findOne(req.user?._id) || null;
 
-  if (req.session && req.session.isLoggedIn) {
-    return res.json({ isAuthenticated: true, user: currentUser });
-  }
-
-  return res.json({
-    isAuthenticated: false,
-    user: null,
-  });
+    if (req.session && req.session.isLoggedIn) {
+      return res.json({ isAuthenticated: true, user: currentUser });
+    } else {
+        return res.json({
+        isAuthenticated: false,
+        user: null,
+      });
+    }
 
   } catch (error) {
     console.log(error);
   }
-
-  
 };
 
 exports.postLogin = async (req, res, next) => {
@@ -534,4 +538,21 @@ exports.getCompleted = async (req, res, next) => {
   } catch (err) {
     console.log(err);
   }
+}
+
+
+exports.postGetTasks = async (req, res, next) => {
+  const query = req.body.search;
+  if (!query) {
+    return res.status(400).json({ error: 'No results!', tasks: [] });
+  }
+  const exactQueryRegex = new RegExp(`\\b${query}`, "i");
+  // search in the name and in the description
+  // { title: { $regex: /\burgen\b/i } }
+  const foundTasks = await Task.find({$or: [
+    { name: exactQueryRegex },
+    { description: exactQueryRegex }
+  ]});
+
+  return res.status(200).json({ tasks: foundTasks });
 }

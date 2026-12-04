@@ -19,7 +19,7 @@ const taskSchema = new Schema({
     required: true
   },
   dueDate: {
-    dueDay: { type: String },
+    dueDay: { type: Date },
     dueHour: { type: String },
   },
   tags: Array,
@@ -30,6 +30,13 @@ const taskSchema = new Schema({
     required: true,
   },
 });
+
+taskSchema.statics.getTasksCurrentWeek = function(start, end) {
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+
+  return this.find({'dueDate.dueDay': { $gt: startDate }, priority: 'high' });
+};
 
 module.exports = mongoose.model("Task", taskSchema);
 
