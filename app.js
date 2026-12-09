@@ -55,10 +55,6 @@ const csrfProtection = csrf();
 
 app.use(express.json());
 
-// set the view engine to ejs
-app.set("view engine", "ejs");
-app.set("views", "views");
-
 // serving FontAwesome via Express Staitc
 app.use(
   "/fontawesome",
