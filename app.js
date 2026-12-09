@@ -83,6 +83,7 @@ app.use(
       secure: process.env.NODE_ENV === "production" ? true : false,
       maxAge: 1000 * 60 * 60 * 24,
     },
+    httpOnly: true
   }),
 );
 
