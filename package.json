@@ -26,12 +26,10 @@
     "express-validator": "^7.3.2",
     "mongodb": "^7.5.0",
     "mongoose": "^9.10.3",
+    "multer": "^2.5.0",
     "nodemon": "^3.1.14",
     "resend": "^6.32.1",
     "socket.io": "^4.8.4",
     "streamifier": "^0.1.1"
-  },
-  "devDependencies": {
-    "multer": "^2.5.0"
   }
 }
