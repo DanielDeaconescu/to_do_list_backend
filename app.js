@@ -25,24 +25,24 @@ app.use(
   }),
 );
 
-const fileStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "images");
-  },
-  filename: (req, file, cb) => {
-    cb(null, new Date().toISOString().replace(/[\s:]+/g, "-") + "-" + file.originalname.replace(/[\s:]+/g, "-"))
-  }
-})
+// const fileStorage = multer.diskStorage({
+//   destination: (req, file, cb) => {
+//     cb(null, "images");
+//   },
+//   filename: (req, file, cb) => {
+//     cb(null, new Date().toISOString().replace(/[\s:]+/g, "-") + "-" + file.originalname.replace(/[\s:]+/g, "-"))
+//   }
+// })
 
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype === "image/jpeg" || file.mimetype === "image/png") {
-    cb(null, true);
-  } else {
-    cb(null, false);
-  }
-}
+// const fileFilter = (req, file, cb) => {
+//   if (file.mimetype === "image/jpeg" || file.mimetype === "image/png") {
+//     cb(null, true);
+//   } else {
+//     cb(null, false);
+//   }
+// }
 
-app.use(multer({ storage: fileStorage, fileFilter: fileFilter }).single("image"));
+// app.use(multer({ storage: fileStorage, fileFilter: fileFilter }).single("image"));
 
 app.use("/images", express.static(path.join(__dirname, "images")));
 

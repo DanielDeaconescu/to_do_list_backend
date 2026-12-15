@@ -10,6 +10,8 @@ const { validationResult } = require("express-validator");
 const user = require("../models/user");
 const task = require("../models/task");
 
+const cloudinary = require("../util/cloudinary");
+
 const resend = new Resend(process.env.RESEND_KEY);
 
 const TASKS_PER_PAGE = 2;
@@ -478,26 +480,33 @@ exports.getUser = async (req, res, next) => {
 exports.updateUser = async (req, res, next) => {
   let updatedProfilePic;
 
-  if (req.file) {
-    updatedProfilePic = req.file.path.replace("\\", "/");
-  }
-
   const updatedName = req.body.name;
   const updatedEmail = req.body.email;
+
+  console.log("req.file.path: ", req.file.path);
 
   try {
     const user = await User.findById(req.user._id);
     
     user.name = updatedName;
     user.email = updatedEmail;
-    user.profilePic = updatedProfilePic ? updatedProfilePic : user.profilePic;
+
+    const options = {
+      use_filename: true,
+      unique_filename: false,
+      overwrite: true
+    };
+
+    const uploadedCloudinary = await cloudinary.uploader.upload(req.file.path, options);
+    
+    user.profilePic = uploadedCloudinary.url;
 
     const result = await user.save();
 
     const updatedUser = {
       name: result.name,
       email: result.email,
-      profilePic: result.profilePic
+      profilePic: uploadedCloudinary.url
     };
 
     return res.status(200).json({message: "User updated!", user: updatedUser});

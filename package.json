@@ -15,6 +15,7 @@
     "@fortawesome/fontawesome-free": "^7.3.1",
     "bcryptjs": "^3.0.3",
     "bootstrap": "^5.3.8",
+    "cloudinary": "^2.11.0",
     "connect-mongodb-session": "^5.0.0",
     "cors": "^2.8.6",
     "csurf": "^1.11.0",
@@ -27,7 +28,8 @@
     "mongoose": "^9.10.3",
     "nodemon": "^3.1.14",
     "resend": "^6.32.1",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "streamifier": "^0.1.1"
   },
   "devDependencies": {
     "multer": "^2.5.0"

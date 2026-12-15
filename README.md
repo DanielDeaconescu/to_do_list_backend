@@ -10,7 +10,7 @@ Access the link:
 
 Please note that the app might open with a blank screen, which just means that the backend is being activated, which can take up to 50 seconds.
 
-## Context & goals (what problem, who uses it) + non-goals
+## Context & goals
 TOD is a simple to do list application with the purpose of helping its users be more productive by allowing them to create tasks with names, descriptions and due dates and also allowing them to see their progress in order to see how far they've come. 
 
 It is a simple CRUD application that I built as an exercise after finishing Max Schwartzmuller's backend course. 
@@ -31,7 +31,7 @@ It is a simple CRUD application that I built as an exercise after finishing Max 
 - Expected data volume (I didn't think about this, but maybe you can suggest a testable amount if you think it's important, otherwise don't)
 - What personal data is stored (name, email, passwoord, profile pic)
 
-## Architecture overview (client, API, database; one diagram)
+## Architecture overview
 ![alt text](image.png)
 The user logs in, the server creates a session and sets a cookie (with express-session) and from that point on each request to the server contains that cookie. The API reads the user from the session (where I set it during the login) and every query in the "tasks" collection is filtered by that user's ID.
 

@@ -1,6 +1,7 @@
 const express = require("express");
 
 const taskController = require("../controllers/tasks");
+const upload = require("../util/multer");
 const isAuth = require("../middleware/is-auth");
 const { body } = require("express-validator");
 const User = require("../models/user");
@@ -98,7 +99,7 @@ router.get("/reset/:token", taskController.getResetValidate);
 
 router.get("/user", taskController.getUser);
 
-router.post("/user", taskController.updateUser);
+router.post("/user", upload.single('image'), taskController.updateUser);
 
 router.get("/period", taskController.getPeriod);
 
