@@ -5,7 +5,6 @@ const mongoose = require("mongoose");
 const session = require("express-session");
 const MongoDBStore = require("connect-mongodb-session")(session);
 const csrf = require("csurf");
-const multer = require("multer");
 const path = require("path");
 const routes = require("./routes/routes");
 const cors = require("cors");
