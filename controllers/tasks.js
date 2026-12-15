@@ -205,37 +205,14 @@ exports.getUrgentTasks = async (req, res, next) => {
       console.log("tasks in getUrgentTasks: ", tasks);  
       return res.status(200).json({tasks: tasks});
 
-    } catch (error) {
-      console.log(error);
+    } catch (err) {
+      if (!err.status) {
+        err.message = "Failed to get tasks labeled as urgent!";
+        err.status = 500;
+      }
+      next(err);
     }
 };
-
-// get all high priority incomplete tasks
-
-// exports.getHighIncomplete = (req, res, next) => {
-//   Task.getHighIncomplete()
-//     .then((tasks) => {
-//       res.render("tasks", {
-//         tasks: tasks,
-//         formatMongoDate,
-//       });
-//     })
-//     .catch((err) => console.log(err));
-// };
-
-// get all the tasks which contain a certain tag
-
-// exports.searchByTag = (req, res, next) => {
-//   const tag = req.body.tagSearch;
-//   Task.searchByTag(tag)
-//     .then((tasks) => {
-//       res.render("tasks", {
-//         tasks: tasks,
-//         formatMongoDate,
-//       });
-//     })
-//     .catch((err) => console.log(err));
-// };
 
 exports.getAuthStatus = async (req, res, next) => {
   try {
@@ -250,8 +227,12 @@ exports.getAuthStatus = async (req, res, next) => {
       });
     }
 
-  } catch (error) {
-    console.log(error);
+  } catch (err) {
+    if (!err.status) {
+        err.message = "Creating task failed!";
+        err.status = 500;
+      }
+      next(err);
   }
 };
 
@@ -483,8 +464,6 @@ exports.updateUser = async (req, res, next) => {
   const updatedName = req.body.name;
   const updatedEmail = req.body.email;
 
-  console.log("req.file.path: ", req.file.path);
-
   try {
     const user = await User.findById(req.user._id);
     
@@ -512,10 +491,12 @@ exports.updateUser = async (req, res, next) => {
     return res.status(200).json({message: "User updated!", user: updatedUser});
 
   } catch (err) {
-    console.log(err);
+    if (!err.status) {
+        err.message = "Updating user failed!";
+        err.status = 500;
+      }
+      next(err);
   }
-
-  console.log(updatedProfilePic, updatedName, updatedEmail);
 }
 
 exports.getPeriod = async (req, res, next) => {
@@ -529,7 +510,11 @@ exports.getPeriod = async (req, res, next) => {
     return res.status(200).json({ oldestDate: oldestDate });
     
   } catch (err) {
-      console.log(err);
+      if (!err.status) {
+        err.message = "Getting time period failed!";
+        err.status = 500;
+      }
+      next(err);
   }
 }
 
@@ -545,23 +530,10 @@ exports.getCompleted = async (req, res, next) => {
     return res.status(200).json({ tasks: completedTasks });
 
   } catch (err) {
-    console.log(err);
+    if (!err.status) {
+        err.message = "Fetching completed tasks in period failed!";
+        err.status = 500;
+      }
+      next(err);
   }
-}
-
-
-exports.postGetTasks = async (req, res, next) => {
-  const query = req.body.search;
-  if (!query) {
-    return res.status(400).json({ error: 'No results!', tasks: [] });
-  }
-  const exactQueryRegex = new RegExp(`\\b${query}`, "i");
-  // search in the name and in the description
-  // { title: { $regex: /\burgen\b/i } }
-  const foundTasks = await Task.find({$or: [
-    { name: exactQueryRegex },
-    { description: exactQueryRegex }
-  ]});
-
-  return res.status(200).json({ tasks: foundTasks });
 }

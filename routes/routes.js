@@ -93,17 +93,15 @@ router.post("/new-password",[
       .withMessage("Please enter a valid password!")
     ], taskController.postNewPassword);
 
-// router.post("/search", isAuth, taskController.postGetTasks);
-
 router.get("/reset/:token", taskController.getResetValidate);
 
-router.get("/user", taskController.getUser);
+router.get("/user", isAuth, taskController.getUser);
 
-router.post("/user", upload.single('image'), taskController.updateUser);
+router.post("/user", isAuth, upload.single('image'), taskController.updateUser);
 
-router.get("/period", taskController.getPeriod);
+router.get("/period", isAuth, taskController.getPeriod);
 
-router.get("/completed", taskController.getCompleted);
+router.get("/completed", isAuth, taskController.getCompleted);
 
 
 module.exports = router;
