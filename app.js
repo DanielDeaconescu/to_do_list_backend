@@ -54,7 +54,7 @@ app.set("trust proxy", 1);
 
 app.use(
   session({
-    secret: "my secret",
+    secret: process.env.SESSION_COOKIE,
     resave: false,
     saveUninitialized: false,
     store: store,
