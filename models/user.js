@@ -19,6 +19,7 @@ const userSchema = new Schema({
     type: String,
     default: '/images/default_user_pic.jpeg'
   },
+  cooldown: Date,
   resetToken: String,
   resetTokenExpiration: Date,
   tasks:  [

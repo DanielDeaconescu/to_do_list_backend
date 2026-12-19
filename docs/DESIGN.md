@@ -29,7 +29,6 @@ It is a simple CRUD application that I built as an exercise after finishing Max 
 - Passwords are hashed.
 - Input validation on the server (for email and password).
 - Upload limits (JPEG and PNG images only, max size of 2MB).
-- Expected data volume (I didn't think about this, but maybe you can suggest a testable amount if you think it's important, otherwise don't)
 - Personal data stored: name, email, passwoord, profile pic
 
 ## Architecture overview
@@ -39,7 +38,6 @@ The user logs in, the server creates a session and sets a cookie (with express-s
 ## Data model (collections/tables and relations; one diagram)
 ![alt text](../image-2.png)
 
-## API design (main endpoints, auth, error format)
 ## API design
 
 | Method | Path | Auth | Description |
@@ -64,7 +62,8 @@ The user logs in, the server creates a session and sets a cookie (with express-s
 | GET | /completed | Yes | Get completed tasks in the period from above |
 
 ### Errors
-All errors use the same shape, for example:
+All errors use the following shape:
+
 { message: "Creating task failed!" } 
 
 ## Key decisions & alternatives
@@ -83,12 +82,11 @@ Status: learning PostgreSQL and planning to migrate the app
 
 ### Styled-components with Bootstrap:
 Why: I used Bootstrap because I wanted something quick and predictable for layout and general components (like forms) and Styled-components because I wanted more flexibility for custom design on other components.
-Alternatives: Tailwind or CSS Modules
+Alternatives: Tailwind or CSS Modules.
 Trade-offs: Two styling systems, specificity problems, bigger bundle.
 Status: Thinking about implementing CSS Modules since Styled-components is in maintenance mode.
 
 ## Security & privacy considerations
-
 | Threat | Measure |
 |---|---|
 | Stolen passwords | Hashed with bcrypt — never stored in plain text |

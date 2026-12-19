@@ -71,18 +71,6 @@ router.post(
 
 router.post(
   "/reset",
-  [
-    body("email")
-      .isEmail()
-      .withMessage("Please enter a valid email!")
-      .custom((value, { req }) => {
-        return User.findOne({ email: value }).then((user) => {
-          if (!user) {
-            return Promise.reject("No account with this email found!");
-          }
-        });
-      }),
-  ],
   taskController.postReset,
 );
 
@@ -102,6 +90,8 @@ router.post("/user", isAuth, upload.single('image'), taskController.updateUser);
 router.get("/period", isAuth, taskController.getPeriod);
 
 router.get("/completed", isAuth, taskController.getCompleted);
+
+router.get("/check-remaining-time", isAuth, taskController.checkRemainingTime)
 
 
 module.exports = router;

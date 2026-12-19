@@ -6,11 +6,14 @@ const calculateDateRage = require("../util/calculateDateRange");
 const bcrypt = require("bcryptjs");
 const User = require("../models/user");
 const { Resend } = require("resend");
-const { validationResult } = require("express-validator");
+const { validationResult, body } = require("express-validator");
 const user = require("../models/user");
 const task = require("../models/task");
 
 const cloudinary = require("../util/cloudinary");
+const {getPasswordResetEmail} = require("../emails/passwordResetEmail");
+
+
 
 const resend = new Resend(process.env.RESEND_KEY);
 
@@ -199,10 +202,10 @@ exports.postMarkCompleted = async (req, res, next) => {
 
 exports.getUrgentTasks = async (req, res, next) => {
   const range = calculateDateRage();
-  console.log(range);
+  
     try {
       const tasks = await Task.getTasksCurrentWeek(range.start, range.end);
-      console.log("tasks in getUrgentTasks: ", tasks);  
+      
       return res.status(200).json({tasks: tasks});
 
     } catch (err) {
@@ -217,9 +220,10 @@ exports.getUrgentTasks = async (req, res, next) => {
 exports.getAuthStatus = async (req, res, next) => {
   try {
     const currentUser = await User.findOne(req.user?._id) || null;
+    const preparedUser = {...currentUser, cooldownRemainingSeconds: Math.ceil((currentUser.cooldown - Date.now()) / 1000)};
 
     if (req.session && req.session.isLoggedIn) {
-      return res.json({ isAuthenticated: true, user: currentUser });
+      return res.json({ isAuthenticated: true, user: preparedUser });
     } else {
         return res.json({
         isAuthenticated: false,
@@ -328,46 +332,57 @@ exports.postSignup = async (req, res, next) => {
   }
 };
 
+const emailValidation = body('email').isEmail().withMessage("Please enter a valid email!").custom((value) => {
+  return User.findOne({email: value}).then((user) => {
+    if (!user) {
+      return Promise.reject("No account with this email found!");
+    }
+  })
+})
+
 exports.postReset = async (req, res, next) => {
-  const errors = validationResult(req);
-
-  if (!errors.isEmpty()) {
-    return res.status(422).json({ errors: errors.mapped() });
-  }
-
+  /**
+   * we will only handle the case where the user is logged in first
+   * then we will handle the case where the user is logged out
+   * 
+   */
+  // generate password reset token
   crypto.randomBytes(32, async (err, buffer) => {
     if (err) {
       console.log(err);
       return res.json({ error: "Unable to generate password reset token!" });
     }
     const token = buffer.toString("hex");
-
     try {
-      const user = await User.findOne({ email: req.body.email });
+        const user = await User.findOne({ email: req.user.email });
+      
+      // set a cooldown
+      if (!user.cooldown) {
+        user.cooldown = Date.now() + 0.2 * 60 * 1000;
 
-      if (!user) {
-        return res
-          .status(400)
-          .json({ error: "No account with this email found." });
-      }
-
-      user.resetToken = token;
+        user.resetToken = token;
       user.resetTokenExpiration = Date.now() + 3600000;
 
       await user.save();
 
       await resend.emails.send({
-        to: req.body.email,
+        to: user.email,
         from: "TO DO LIST App <contact@webvertize.ro>",
-        subject: "Password Reset Link",
+        subject: "Password Reset Link | TOD Productivity Tool",
         html: `
             <p>You requested a password reset</p>
             <p>Click this <a href=${process.env.NODE_ENV == "development" ? `http://localhost:5173/reset/${token}` : `https://to-do-list-frontend-nu-two.vercel.app/reset/${token}`}>link</a> to set a new password</p>
           `,
       });
+      const remainingTime = Math.ceil((new Date(user.cooldown) - Date.now()) / 1000);
 
-      return res.json({ message: "Reset password link sent!" });
-    } catch (err) {
+      return res.json({ message: "Reset password link sent!", remainingTime: remainingTime > 0 ? remainingTime : 0 });
+      } else {
+        return res.status(400).json({ message: "Please wait before resetting the password again!" });
+      }
+      
+
+      } catch (err) {
       if (!err.status) {
         err.message = "Sending reset password link failed!";
         err.status = 500;
@@ -404,8 +419,25 @@ exports.postNewPassword = async (req, res, next) => {
     resetUser.resetToken = undefined;
     resetUser.resetTokenExpiration = undefined;
 
-    await resetUser.save();
+    console.log("user in postNewPassword: ", user);
 
+    
+    await resetUser.save();
+    // send a confirmation email
+
+    const now = new Date();
+    const passwordResetDate = now.toLocaleString("ro-RO", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    });
+
+    await resend.emails.send({
+      to: user.email,
+      from: "TOD | Productivity App <contact@webvertize.ro>",
+      subject: "You just reset your password!",
+      html: getPasswordResetEmail(user, passwordResetDate),
+    });
+    
     res.json({ message: "Password updated successfully!" });
   } catch (err) {
     if (!err.status) {
@@ -442,12 +474,16 @@ exports.getResetValidate = async (req, res, next) => {
 exports.getUser = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
-    return res.json({
+
+    const preparedUser = {
       name: user.name,
       email: user.email,
       profilePic: user.profilePic,
-      tasks: user.tasks
-    });
+      tasks: user.tasks,
+      cooldownRemainingSeconds: Math.ceil((user.cooldown - Date.now()) / 1000)
+    };
+
+    return res.json({ user: preparedUser });
     
   } catch (err) {
     if (!err.status) {
@@ -536,4 +572,25 @@ exports.getCompleted = async (req, res, next) => {
       }
       next(err);
   }
+}
+
+exports.checkRemainingTime = async (req, res, next) => {
+  const user =  req.user;
+
+  if (user.cooldown) {
+    let remainingTime = Math.ceil((new Date(user.cooldown) - Date.now()) / 1000);
+    if (remainingTime < 0) {
+      remainingTime = 0;
+    }
+
+    if (remainingTime === 0) {
+      user.cooldown = undefined;
+      await user.save();
+
+      return res.status(200).json({message: 'Cooldown removed successfully!'});
+    }
+
+    return res.status(200).json({message: 'Cooldown counting!', remainingTime: remainingTime });
+  }
+
 }
