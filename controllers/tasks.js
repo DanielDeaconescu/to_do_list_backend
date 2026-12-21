@@ -294,6 +294,8 @@ exports.postSignup = async (req, res, next) => {
   const name = req.body.name;
   const profilePic = req.body.profilePic;
 
+  console.log("profilePic in postSignup: ", profilePic);
+
   const passwordConfirm = req.body.confirmPassword;
   const errors = validationResult(req);
 
@@ -526,20 +528,22 @@ exports.updateUser = async (req, res, next) => {
 
   try {
     const user = await User.findById(req.user._id);
+    console.log("found user: ", user);
     
-    user.name = updatedName;
-    user.email = updatedEmail;
+    user.name = updatedName !== user.name ? updatedName : user.name;
+    user.email = updatedEmail !== user.email ? updatedEmail : user.email;
 
-    const uploadResult = await uploadBufferToCloudinary(req.file.buffer, req.file.originalname, "uploads-TOD");
-    
-    user.profilePic = uploadResult.secure_url;
+    if (req.file) {
+      const uploadResult = await uploadBufferToCloudinary(req.file.buffer, req.file.originalname, "uploads-TOD");
+      user.profilePic = uploadResult ? uploadResult.secure_url : user.profilePic;
+    }
 
     const result = await user.save();
 
     const updatedUser = {
       name: result.name,
       email: result.email,
-      profilePic: uploadResult.secure_url
+      profilePic: result.profilePic
     };
 
     return res.status(200).json({ message: "User updated!", user: updatedUser });

@@ -17,7 +17,7 @@ const userSchema = new Schema({
   },
   profilePic: {
     type: String,
-    default: '/images/default_user_pic.jpeg'
+    default: 'https://res.cloudinary.com/h8cj5ptm/image/upload/v1797868418/default_user_profile_image_no_bg.png'
   },
   cooldown: Date,
   resetToken: String,
