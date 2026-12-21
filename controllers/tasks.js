@@ -1,5 +1,4 @@
 const crypto = require("crypto");
-
 const Task = require("../models/task");
 const formatMongoDate = require("../util/formatDate");
 const calculateDateRage = require("../util/calculateDateRange");
@@ -9,11 +8,9 @@ const { Resend } = require("resend");
 const { validationResult, body } = require("express-validator");
 const user = require("../models/user");
 const task = require("../models/task");
-
+const path = require("path");
 const cloudinary = require("../util/cloudinary");
 const {getPasswordResetEmail} = require("../emails/passwordResetEmail");
-
-
 
 const resend = new Resend(process.env.RESEND_KEY);
 
@@ -219,8 +216,9 @@ exports.getUrgentTasks = async (req, res, next) => {
 
 exports.getAuthStatus = async (req, res, next) => {
   try {
-    const currentUser = await User.findOne(req.user?._id) || null;
-    const preparedUser = {...currentUser, cooldownRemainingSeconds: Math.ceil((currentUser.cooldown - Date.now()) / 1000)};
+    const currentUser = await User.findById(req.user?._id) || null;
+
+    const preparedUser = {...currentUser.toObject(), cooldownRemainingSeconds: Math.ceil((new Date(user.cooldown) - Date.now()) / 1000)};
 
     if (req.session && req.session.isLoggedIn) {
       return res.json({ isAuthenticated: true, user: preparedUser });
@@ -480,7 +478,7 @@ exports.getUser = async (req, res, next) => {
       email: user.email,
       profilePic: user.profilePic,
       tasks: user.tasks,
-      cooldownRemainingSeconds: Math.ceil((user.cooldown - Date.now()) / 1000)
+      cooldownRemainingSeconds: Math.ceil((new Date(user.cooldown) - Date.now()) / 1000)
     };
 
     return res.json({ user: preparedUser });
@@ -494,9 +492,35 @@ exports.getUser = async (req, res, next) => {
   }
 };
 
-exports.updateUser = async (req, res, next) => {
-  let updatedProfilePic;
+function buildAssetPublicId(originalname) {
+  const ext = path.extname(originalname);
+  const baseName = path.basename(originalname, ext).toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/^-+|-+$/g, "") || "image";
 
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  return `${dateStamp}-${baseName}`;
+}
+
+function uploadBufferToCloudinary(buffer, originalname, folder = "uploads-TOD") {
+  const publicId = buildAssetPublicId(originalname);
+
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder, 
+        public_id: publicId, 
+        resource_type: "image", 
+        unique_filename: false, 
+        overwrite: false
+      }, 
+      (error, result) => {
+      if (error) return reject(error);
+      resolve(result);
+    });
+    stream.end(buffer);
+  })
+}
+
+exports.updateUser = async (req, res, next) => {
   const updatedName = req.body.name;
   const updatedEmail = req.body.email;
 
@@ -506,25 +530,19 @@ exports.updateUser = async (req, res, next) => {
     user.name = updatedName;
     user.email = updatedEmail;
 
-    const options = {
-      use_filename: true,
-      unique_filename: false,
-      overwrite: true
-    };
-
-    const uploadedCloudinary = await cloudinary.uploader.upload(req.file.path, options);
+    const uploadResult = await uploadBufferToCloudinary(req.file.buffer, req.file.originalname, "uploads-TOD");
     
-    user.profilePic = uploadedCloudinary.url;
+    user.profilePic = uploadResult.secure_url;
 
     const result = await user.save();
 
     const updatedUser = {
       name: result.name,
       email: result.email,
-      profilePic: uploadedCloudinary.url
+      profilePic: uploadResult.secure_url
     };
 
-    return res.status(200).json({message: "User updated!", user: updatedUser});
+    return res.status(200).json({ message: "User updated!", user: updatedUser });
 
   } catch (err) {
     if (!err.status) {

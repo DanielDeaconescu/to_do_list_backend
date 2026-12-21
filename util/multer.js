@@ -1,15 +1,5 @@
 const multer = require('multer');
 
-
-const storage = multer.diskStorage({
-    filename: function (req, file, cb) {
-        cb(null, file.originalname);
-    },
-    destination: function (req, file, cb) {
-        cb(null, 'uploads-TOD/');
-    } 
-});
-
 const fileFilter = (req, file, cb) => {
     const allowedTypes = ['image/jpeg', 'image/png'];
     if (allowedTypes.includes(file.mimetype)) {
@@ -19,7 +9,7 @@ const fileFilter = (req, file, cb) => {
     }
 };
 
-const upload = multer({ storage: storage, fileFilter, limits: {
+const upload = multer({ storage: multer.memoryStorage(), fileFilter, limits: {
     fileSize: 2 * 1024 * 1024
 } });
 

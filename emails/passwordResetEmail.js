@@ -1,3 +1,5 @@
+const LOGO_LINK = "https://res.cloudinary.com/h8cj5ptm/image/upload/v1797708409/logo_no_text.png";
+
 function getPasswordResetEmail(user, passwordResetDate) {
     return `<!DOCTYPE html>
     <html lang="en">
@@ -13,9 +15,14 @@ function getPasswordResetEmail(user, passwordResetDate) {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #ffffff; border-radius: 10px; overflow: hidden; border: 1px solid #e5e7eb;">
                 <!-- Header -->
                 <tr>
-                  <td style="padding: 24px 32px; background-color: #111827; color: #ffffff;">
+                  <td style="padding: 24px 32px; background-color: #fff; color: #111827; border-bottom: 1px solid #111827;">
                     <div style="font-size: 16px; font-weight: 700; letter-spacing: 0.2px;">
-                      TOD | Productivity App
+                      <div>
+                        <img src=${LOGO_LINK} width="30" />
+                      </div>
+                      <div>
+                        TOD | Productivity App
+                      </div>
                     </div>
                   </td>
                 </tr>
