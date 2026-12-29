@@ -1,12 +1,12 @@
 const LOGO_LINK = "https://res.cloudinary.com/h8cj5ptm/image/upload/v1797708409/logo_no_text.png";
 
-function getPasswordResetEmail(user, passwordResetDate) {
+function welcomeEmail(user) {
     return `<!DOCTYPE html>
     <html lang="en">
       <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Password changed</title>
+        <title>Welcome to TOD Productivity App!</title>
       </head>
       <body style="margin: 0; padding: 0; background-color: #f4f6f8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1f2937;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f4f6f8; padding: 32px 16px;">
@@ -21,7 +21,7 @@ function getPasswordResetEmail(user, passwordResetDate) {
                         <img src=${LOGO_LINK} width="30" />
                       </div>
                       <div>
-                        TOD | Productivity App
+                        Welcome to TOD Productivity App!
                       </div>
                     </div>
                   </td>
@@ -35,27 +35,24 @@ function getPasswordResetEmail(user, passwordResetDate) {
                     </h1>
     
                     <p style="margin: 0 0 16px; font-size: 15px; line-height: 1.6; color: #374151;">
-                      This is a confirmation that the password for your <strong>TOD</strong> account
-                      (<span style="color: #111827; font-weight: 600;">${user?.email}</span>)
-                      was changed on <strong>${passwordResetDate}</strong>.
+                      We are glad to see you joined <strong>TOD</strong> and we just wanted to say welcome and we hope you manage to use this app to become more productive in your day to day activities!
                     </p>
     
                     <!-- Security Callout -->
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 20px 0; background-color: #fef2f2; border-left: 4px solid #dc2626; border-radius: 4px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 20px 0; background-color: #64B37C; border-left: 4px solid #457A4C; border-radius: 4px;">
                       <tr>
-                        <td style="padding: 14px 16px; font-size: 14px; line-height: 1.5; color: #7f1d1d;">
-                          <strong>Wasn&apos;t you?</strong><br />
-                          If you didn&apos;t make this change, reset your password immediately or contact
-                          <a href="mailto:support@tod.com" style="color: #991b1b; font-weight: 600; text-decoration: underline;">
-                            support@tod.com
-                          </a>
-                          so we can help secure your account.
+                        <td style="padding: 14px 16px; font-size: 14px; line-height: 1.5; color: #fff;">
+                          <strong>Message us if you need assistance!</strong><br />
+                          If you encounter any problems while using  TOD, write to us directly at
+                          <a href="mailto:support@tod.com" style="color: #123458; font-weight: 600; text-decoration: underline;">
+                            support@tod.com 
+                          </a> and we will be happy to help.
                         </td>
                       </tr>
                     </table>
     
                     <p style="margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: #6b7280;">
-                      If you made this change, you can safely ignore this email.
+                      Enjoy and have a productive day!
                     </p>
     
                     <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #374151;">
@@ -78,4 +75,4 @@ function getPasswordResetEmail(user, passwordResetDate) {
     </html>`;
 }
 
-module.exports = {getPasswordResetEmail};
+module.exports = {welcomeEmail};

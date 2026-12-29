@@ -40,7 +40,7 @@ router.post(
   taskController.postLogin,
 );
 
-router.post("/logout", taskController.postLogout);
+router.post("/logout", isAuth, taskController.postLogout);
 
 router.post(
   "/signup",
@@ -89,9 +89,9 @@ router.post("/user", isAuth, upload.single('image'), taskController.updateUser);
 
 router.get("/period", isAuth, taskController.getPeriod);
 
-router.get("/completed", isAuth, taskController.getCompleted);
+router.post("/completed-per-month", taskController.getCompletedTasksPerMonth);
 
-router.get("/check-remaining-time", isAuth, taskController.checkRemainingTime)
+router.get("/check-remaining-time", isAuth, taskController.checkRemainingTime);
 
 
 module.exports = router;

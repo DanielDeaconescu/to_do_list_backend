@@ -10,7 +10,9 @@ const user = require("../models/user");
 const task = require("../models/task");
 const path = require("path");
 const cloudinary = require("../util/cloudinary");
-const {getPasswordResetEmail} = require("../emails/passwordResetEmail");
+const {getPasswordResetConfirmationEmail} = require("../emails/passwordResetConfirmationEmail");
+const { welcomeEmail } = require("../emails/welcomeEmail");
+const { passwordResetLink } = require("../emails/passwordResetLink");
 
 const resend = new Resend(process.env.RESEND_KEY);
 
@@ -83,8 +85,8 @@ exports.getTasks = async (req, res, next) => {
     // if there is a query, return just the tasks that fit that query
     const exactQueryRegex = new RegExp(`\\b${query}`, "i");
     const foundTasks = await Task.find({$or: [
-      { name: exactQueryRegex },
-      { description: exactQueryRegex }
+      { name: exactQueryRegex, userId: req.user._id },
+      { description: exactQueryRegex, userId: req.user._id }
     ]});
 
   return res.status(200).json({ tasks: foundTasks });
@@ -292,9 +294,6 @@ exports.postSignup = async (req, res, next) => {
   const email = req.body.email;
   const password = req.body.password;
   const name = req.body.name;
-  const profilePic = req.body.profilePic;
-
-  console.log("profilePic in postSignup: ", profilePic);
 
   const passwordConfirm = req.body.confirmPassword;
   const errors = validationResult(req);
@@ -309,7 +308,6 @@ exports.postSignup = async (req, res, next) => {
     const newUser = new User({
       email: email,
       name: name,
-      profilePic: profilePic,
       password: hashedPassword,
       tasks: [],
     });
@@ -319,9 +317,9 @@ exports.postSignup = async (req, res, next) => {
 
     return resend.emails.send({
       to: email,
-      from: "TO DO LIST App <contact@webvertize.ro>",
-      subject: "Welcome to our TO DO LIST App",
-      html: "<h1>Welcome to the TO DO LIST App!</h1>",
+      from: "TOD Productivity App <contact@webvertize.ro>",
+      subject: "Welcome to TOD Productivity App",
+      html: welcomeEmail(newUser),
     });
   } catch (err) {
     if (!err.status) {
@@ -347,6 +345,9 @@ exports.postReset = async (req, res, next) => {
    * 
    */
   // generate password reset token
+  const email = req.body.email;
+  let user;
+
   crypto.randomBytes(32, async (err, buffer) => {
     if (err) {
       console.log(err);
@@ -354,26 +355,38 @@ exports.postReset = async (req, res, next) => {
     }
     const token = buffer.toString("hex");
     try {
-        const user = await User.findOne({ email: req.user.email });
+        if (email) {
+          user = await User.findOne({ email: email });
+        } else {
+          user = await User.findOne({ email: req.user.email });
+        }
+
       
       // set a cooldown
-      if (!user.cooldown) {
-        user.cooldown = Date.now() + 0.2 * 60 * 1000;
+      if (!user.cooldown || user.cooldown <= Date.now()) {
+
+        user.cooldown = Date.now() + 1 * 60 * 1000;
 
         user.resetToken = token;
-      user.resetTokenExpiration = Date.now() + 3600000;
+        user.resetTokenExpiration = Date.now() + 3600000;
 
       await user.save();
+
+      const now = new Date();
+      const currentDate = now.toLocaleString("ro-RO", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    });
+
+      const pwResetLink = process.env.NODE_ENV === 'development' ? `http://localhost:5173/reset/${token}` : `https://to-do-list-frontend-nu-two.vercel.app/reset/${token}`;
 
       await resend.emails.send({
         to: user.email,
         from: "TO DO LIST App <contact@webvertize.ro>",
         subject: "Password Reset Link | TOD Productivity Tool",
-        html: `
-            <p>You requested a password reset</p>
-            <p>Click this <a href=${process.env.NODE_ENV == "development" ? `http://localhost:5173/reset/${token}` : `https://to-do-list-frontend-nu-two.vercel.app/reset/${token}`}>link</a> to set a new password</p>
-          `,
+        html: passwordResetLink(user, pwResetLink, currentDate)
       });
+
       const remainingTime = Math.ceil((new Date(user.cooldown) - Date.now()) / 1000);
 
       return res.json({ message: "Reset password link sent!", remainingTime: remainingTime > 0 ? remainingTime : 0 });
@@ -419,8 +432,6 @@ exports.postNewPassword = async (req, res, next) => {
     resetUser.resetToken = undefined;
     resetUser.resetTokenExpiration = undefined;
 
-    console.log("user in postNewPassword: ", user);
-
     
     await resetUser.save();
     // send a confirmation email
@@ -434,11 +445,12 @@ exports.postNewPassword = async (req, res, next) => {
     await resend.emails.send({
       to: user.email,
       from: "TOD | Productivity App <contact@webvertize.ro>",
-      subject: "You just reset your password!",
-      html: getPasswordResetEmail(user, passwordResetDate),
+      subject: "You just reset your password! | TOD Productivity App",
+      html: getPasswordResetConfirmationEmail(user, passwordResetDate),
     });
     
-    res.json({ message: "Password updated successfully!" });
+    res.status(200).json({ message: "Password updated successfully!" });
+
   } catch (err) {
     if (!err.status) {
       err.message = "Resetting password failed!";
@@ -559,11 +571,16 @@ exports.updateUser = async (req, res, next) => {
 
 exports.getPeriod = async (req, res, next) => {
   // get the oldest task date
+  // we want to get the entire time period the app was used (whether that period has completed tasks or not)
   const userId = req.user._id;
+  console.log("userId: ", userId);
   try {
     const tasks = await task.find({ userId }).sort({createdAt: 1});
+    console.log("tasks: ", tasks);
 
     const oldestDate = tasks[0].createdAt;
+    console.log("tasks[0]: ", tasks[0]);
+    console.log("oldestDate: ", oldestDate);
 
     return res.status(200).json({ oldestDate: oldestDate });
     
@@ -576,16 +593,28 @@ exports.getPeriod = async (req, res, next) => {
   }
 }
 
-exports.getCompleted = async (req, res, next) => {
+exports.getCompletedTasksPerMonth = async (req, res, next) => {
+  // we want to return the completed tasks in that month
+  // and we want to return an object with the date (because it's useful in the FE) which looks like this:
+  // date: { year: 2026, month: 10 }
   const userId = req.user._id;
+  const year = Number(req.body.year);
+  const month = Number(req.body.month);
+  const start = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
+  const end = new Date(Date.UTC(year, month + 1, 1, 0, 0, 0, 0));
+  console.log("month in getCompletedTasksPerMonth: ", month, typeof month);
+
   try {
-    const tasks = await task.find({ userId }).sort({ createdAt: 1 });
+    
+  const tasks = await Task.find({ 
+    userId: userId, 
+    completed: true, 
+    completedAt: {
+      $gte: start,
+      $lt: end
+  }});
 
-    const oldestDate = tasks[0].createdAt;
-
-    const completedTasks = await task.find({ userId, completed: true, completedAt: { $gt: oldestDate } });
-
-    return res.status(200).json({ tasks: completedTasks });
+    return res.status(200).json({ completedTasks: tasks, date: { year: year, month: month } });
 
   } catch (err) {
     if (!err.status) {
@@ -597,7 +626,7 @@ exports.getCompleted = async (req, res, next) => {
 }
 
 exports.checkRemainingTime = async (req, res, next) => {
-  const user =  req.user;
+  let user = req.user;
 
   if (user.cooldown) {
     let remainingTime = Math.ceil((new Date(user.cooldown) - Date.now()) / 1000);
@@ -605,7 +634,7 @@ exports.checkRemainingTime = async (req, res, next) => {
       remainingTime = 0;
     }
 
-    if (remainingTime === 0) {
+    if (remainingTime <= 0) {
       user.cooldown = undefined;
       await user.save();
 

@@ -20,51 +20,61 @@ const tasks = [
     name: "Finalize Website Homepage *",
     description: "Complete work category homepage improvements.",
     category: "work",
+    completed: false,
     dueDate: {dueDay: [newDate.getMonth(), newDate.getDate(), newDate.getFullYear()].join("-"),
     dueHour: newDate.getHours()},
     tags: ["development", "website", "client"],
     priority: "high",
-    userId: new mongoose.Types.ObjectId('6b19845ef8f3585200e4b015')
+    createdAt: newDate,
+    userId: new mongoose.Types.ObjectId('6b329db294c674705f12ea3e')
   },
   {
     name: "Organize Digital Photos *",
     description: "Organize personal category photos and albums.",
     category: "personal",
+    completed: false,
     dueDate: {dueDay: [newDate.getMonth(), newDate.getDate(), newDate.getFullYear()].join("-"),
     dueHour: newDate.getHours()},
     tags: ["organization", "photos", "digital"],
     priority: "low",
-    userId: new mongoose.Types.ObjectId('6b19845ef8f3585200e4b015')
+    createdAt: newDate,
+    userId: new mongoose.Types.ObjectId('6b329db294c674705f12ea3e')
   },
   {
     name: "Buy New Office Chair *",
     description: "Research shopping category office chair options.",
     category: "shopping",
+    completed: false,
     dueDate: {dueDay: [newDate.getMonth(), newDate.getDate(), newDate.getFullYear()].join("-"),
     dueHour: newDate.getHours()},
     tags: ["office", "furniture", "research"],
     priority: "medium",
-    userId: new mongoose.Types.ObjectId('6b19845ef8f3585200e4b015')
+    createdAt: newDate,
+    userId: new mongoose.Types.ObjectId('6b329db294c674705f12ea3e')
   },
   {
     name: "Schedule Annual Checkup *",
     description: "Arrange health category annual medical checkup.",
     category: "health",
+    completed: false,
     dueDate: {dueDay: [newDate.getMonth(), newDate.getDate(), newDate.getFullYear()].join("-"),
     dueHour: newDate.getHours()},
     tags: ["appointment", "wellness", "checkup"],
     priority: "high",
-    userId: new mongoose.Types.ObjectId('6b19845ef8f3585200e4b015')
+    createdAt: newDate,
+    userId: new mongoose.Types.ObjectId('6b329db294c674705f12ea3e')
   },
   {
     name: "Review Monthly Expenses *",
     description: "Analyze finance category monthly spending.",
     category: "finance",
+    completed: false,
     dueDate: {dueDay: [newDate.getMonth(), newDate.getDate(), newDate.getFullYear()].join("-"),
     dueHour: newDate.getHours()},
     tags: ["budget", "expenses", "planning"],
     priority: "medium",
-    userId: new mongoose.Types.ObjectId('6b19845ef8f3585200e4b015')
+    createdAt: newDate,
+    userId: new mongoose.Types.ObjectId('6b329db294c674705f12ea3e')
   }
 ];
 
