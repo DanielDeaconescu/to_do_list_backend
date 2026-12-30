@@ -645,3 +645,7 @@ exports.checkRemainingTime = async (req, res, next) => {
   }
 
 }
+
+exports.testController = (req, res, next) => {
+  console.log("test github");
+}
