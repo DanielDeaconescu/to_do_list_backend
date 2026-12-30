@@ -91,7 +91,7 @@ router.get("/period", isAuth, taskController.getPeriod);
 
 router.post("/completed-per-month", taskController.getCompletedTasksPerMonth);
 
-router.get("/check-remaining-time", isAuth, taskController.checkRemainingTime);
+router.post("/check-remaining-time", isAuth, taskController.checkRemainingTime);
 
 
 module.exports = router;

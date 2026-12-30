@@ -345,7 +345,7 @@ exports.postReset = async (req, res, next) => {
    * 
    */
   // generate password reset token
-  const email = req.body.email;
+  const email = req.body?.email;
   let user;
 
   crypto.randomBytes(32, async (err, buffer) => {
@@ -389,7 +389,7 @@ exports.postReset = async (req, res, next) => {
 
       const remainingTime = Math.ceil((new Date(user.cooldown) - Date.now()) / 1000);
 
-      return res.json({ message: "Reset password link sent!", remainingTime: remainingTime > 0 ? remainingTime : 0 });
+      return res.json({ message: "Reset password link sent!", remainingTime: remainingTime > 0 ? remainingTime : 0, cooldownUntil: user.cooldown });
       } else {
         return res.status(400).json({ message: "Please wait before resetting the password again!" });
       }
@@ -626,7 +626,7 @@ exports.getCompletedTasksPerMonth = async (req, res, next) => {
 }
 
 exports.checkRemainingTime = async (req, res, next) => {
-  let user = req.user;
+  const user = req.user;
 
   if (user.cooldown) {
     let remainingTime = Math.ceil((new Date(user.cooldown) - Date.now()) / 1000);
